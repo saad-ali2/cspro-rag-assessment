@@ -15,7 +15,7 @@ contradictory. Two fictional tenants, `aldermoor` and `quillfern`, share one dep
 
 ## Setup
 
-Python 3.11 or newer (tested on 3.13, Linux, 4 CPU cores, 15 GB RAM, no GPU). Run everything from the repository root.
+Python 3.12 or newer (tested on 3.13, Linux, 4 CPU cores, 15 GB RAM, no GPU). Run everything from the repository root.
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
