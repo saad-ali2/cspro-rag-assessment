@@ -98,3 +98,10 @@ def test_unexpected_errors_are_generic(api):
 def test_empty_knowledge_base_abstains(empty_api):
     body = empty_api.ask("ald-viewer", "What is the refund window?").json()
     assert (body["status"], body["reason"]) == ("abstained", "no_relevant_evidence")
+
+
+def test_ui_is_served_without_data_or_unsafe_html(api):
+    response = api.client.get("/")
+    assert response.status_code == 200 and "text/html" in response.headers["content-type"]
+    assert "connect-src 'self'" in response.headers["content-security-policy"]
+    assert "innerHTML" not in response.text and "within 14 days" not in response.text

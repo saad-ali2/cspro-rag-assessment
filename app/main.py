@@ -1,10 +1,11 @@
 """HTTP layer. Run with: uvicorn app.main:create_app --factory"""
 import logging
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import APIKeyHeader
 from starlette.exceptions import HTTPException
 
@@ -59,6 +60,15 @@ def create_app(settings: Settings | None = None, runtime: ModelRuntime | None = 
     def on_unexpected(_: Request, exc: Exception) -> JSONResponse:
         log.error("unhandled error", exc_info=exc)
         return _error(500, "internal_error", "The request failed and no data was returned.")
+
+    @app.get("/", include_in_schema=False)
+    def ui() -> FileResponse:
+        """Demo page. It holds no data or keys and uses the same API as any other client."""
+        return FileResponse(Path(__file__).with_name("ui.html"), headers={
+            "Content-Security-Policy": "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; "
+                                       "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+                                       "frame-ancestors 'none'",
+            "Referrer-Policy": "no-referrer"})
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:

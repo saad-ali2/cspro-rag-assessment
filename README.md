@@ -11,7 +11,7 @@ contradictory. Two fictional tenants, `aldermoor` and `quillfern`, share one dep
 | Incident reproduced and fixed | `incident/` | Old code answers "365 days" (attacker's value); the service answers "14 days" with its source |
 | Local model and RAG | `app/ollama.py`, `app/retrieval.py` | Qwen3-0.6B and nomic-embed-text through Ollama; 20/20 golden cases, 0 leaks |
 | LoRA experiment | `finetune/` | **Executed** on CPU: 62/100 → 98/100 content-correct on held-out data |
-| Tests | `tests/` | 146 tests, no model needed; 6/6 deliberate sabotages of the safeguards are caught |
+| Tests | `tests/` | 147 tests, no model needed; 6/6 deliberate sabotages of the safeguards are caught |
 
 ## Setup
 
@@ -47,6 +47,14 @@ reachable from the build machine; its default quantisation may differ, so answer
 
 ### Run
 
+The quickest way starts the service, loads the sample records and opens a small demo page in the browser:
+
+```bash
+python scripts/run_demo.py
+```
+
+Or step by step:
+
 ```bash
 uvicorn app.main:create_app --factory --port 8000
 ```
@@ -61,14 +69,14 @@ curl -s localhost:8000/ask -H "X-API-Key: $ALD_VIEWER" -H "Content-Type: applica
   -d '{"question": "How many days do customers have to request a freight refund?"}'
 ```
 
-Interactive API documentation is at `http://localhost:8000/docs`.
+The demo page is at `http://localhost:8000/` (paste a key from `var/demo_keys.env`). Interactive API documentation is at `http://localhost:8000/docs`.
 To start again with an empty database, stop the service and delete `var/knowledge.db`.
 
 ### Test and evaluate
 
 ```bash
 python -m pytest                        # API, retrieval, citations, failures, security (about 10 s, no model;
-                                        # 1 of 146 is skipped without the training packages)
+                                        # 1 of 147 is skipped without the training packages)
 python scripts/mutation_check.py        # breaks each safeguard and checks that the tests notice
 python -m incident.reproduce            # before/after with the real model (--offline works without one)
 python eval/run_eval.py                 # 20 golden questions against the running, seeded service

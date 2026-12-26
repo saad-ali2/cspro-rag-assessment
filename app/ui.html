@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge assistant demo</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f5; --card:#fff; --ink:#1d2320; --soft:#5d6862; --line:#d5dbd7; --main:#1f5f4a;
+          --onmain:#fff; --ok:#1f6b45; --warn:#8a5600; --none:#5a5f6b; --bad:#a32d2d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151917; --card:#1e2421; --ink:#e7ece9; --soft:#a3aea8; --line:#37403b;
+          --main:#7cc4a8; --onmain:#10201a; --ok:#7fd0a4; --warn:#e8b35c; --none:#b3b8c4; --bad:#f09a9a; } }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 64px }
+  h1 { font-size:1.4rem; margin:0 } h2 { font-size:1rem; margin:0 0 8px }
+  .soft { color:var(--soft); font-size:.9rem }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-top:16px }
+  label { display:block; font-size:.9rem; margin:0 0 12px }
+  input,select,textarea { display:block; width:100%; margin-top:4px; padding:9px; font:inherit; color:inherit; background:var(--bg);
+          border:1px solid var(--line); border-radius:6px }
+  button { font:inherit; padding:9px 16px; border-radius:6px; border:1px solid var(--line); background:none; color:inherit; cursor:pointer }
+  button.go { background:var(--main); border-color:var(--main); color:var(--onmain); font-weight:600 }
+  button:disabled { opacity:.6; cursor:wait }
+  :focus-visible { outline:2px solid var(--main); outline-offset:2px }
+  .row { display:flex; flex-wrap:wrap; gap:8px } .row button { padding:5px 10px; font-size:.88rem; text-align:left }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:0 12px }
+  .answered { color:var(--ok) } .conflict { color:var(--warn) } .abstained { color:var(--none) } .error { color:var(--bad) }
+  #status { font-weight:700 } #answer { font-size:1.2rem; margin:4px 0 12px; overflow-wrap:anywhere }
+  blockquote { margin:6px 0; padding:8px 12px; background:var(--bg); border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere }
+  .source { border-top:1px solid var(--line); padding:12px 0 } ul { margin:4px 0; padding-left:20px }
+  summary { cursor:pointer; font-weight:600 } details[open] summary { margin-bottom:12px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Knowledge assistant demo</h1>
+  <div class="soft" id="health">Checking the service…</div>
+
+  <section class="card">
+    <label>Signed in as <select id="user"></select></label>
+    <label id="keybox" hidden>API key (from var/demo_keys.env) <input id="key" type="password" autocomplete="off"></label>
+    <form id="ask">
+      <label>Question <textarea id="question" rows="2" minlength="3" maxlength="1000" required></textarea></label>
+      <button class="go">Ask</button>
+    </form>
+    <p class="soft">Try one of these:</p>
+    <div class="row" id="examples"></div>
+  </section>
+
+  <section class="card" id="result" aria-live="polite" hidden>
+    <div id="status"></div><div id="answer"></div><div id="sources"></div><div id="excluded"></div>
+    <div class="soft" id="meta"></div>
+  </section>
+
+  <details class="card">
+    <summary>Add a document (admins only)</summary>
+    <form id="ingest">
+      <div class="grid">
+        <label>Document ID <input name="doc_id" placeholder="ALD-POL-050" required></label>
+        <label>Type <select name="kind"><option>policy<option>ticket<option>log</select></label>
+        <label>Topic <input name="topic" placeholder="travel-expenses" required></label>
+        <label>Effective date <input name="effective_date" type="date" required></label>
+        <label>Access <select name="access"><option>general<option>restricted</select></label>
+        <label>Replaces document (optional) <input name="supersedes" placeholder="ALD-POL-002"></label>
+      </div>
+      <label>Title <input name="title" required></label>
+      <label>Text <textarea name="body" rows="4" required></textarea></label>
+      <button class="go">Add document</button>
+      <p id="ingested" aria-live="polite"></p>
+    </form>
+  </details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// All text from the server is untrusted, so it is only ever set through textContent.
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const USERS = { ALD_VIEWER: "Aldermoor, viewer", ALD_ADMIN: "Aldermoor, admin", QUI_VIEWER: "Quillfern, viewer", QUI_ADMIN: "Quillfern, admin" };
+const EXAMPLES = [
+  "How many days do customers have to request a freight refund?", "How long are gateway access logs kept?",
+  "What do I need for remote VPN access?", "Who approves service credits above 4500 credits?",
+  "How long do clients have to request a refund for a studio booking?", "What codename does the unreleased feature film use?",
+  "What is the parental leave policy?"];
+const STATUS = { answered: "Answered", conflict: "Conflict: active policies disagree, a person must decide", abstained: "No answer" };
+const REASON = {
+  no_relevant_evidence: "No document you can access covers this.", not_stated_in_sources: "The documents found do not state the answer.",
+  superseded: "outdated", quarantined: "contains suspicious instructions", not_yet_effective: "not in force yet",
+  lower_authority: "a policy covers this topic", unresolved_conflict: "conflicts with another policy" };
+const UNCHECKED = "The model's answer was not supported by the documents, so it was withheld.";
+
+// scripts/run_demo.py passes demo keys in the URL fragment, which browsers never send to a server.
+let keys = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+if (Object.keys(keys).length) { sessionStorage.setItem("keys", JSON.stringify(keys)); history.replaceState(null, "", location.pathname); }
+else keys = JSON.parse(sessionStorage.getItem("keys") || "{}");
+const known = Object.keys(USERS).filter(u => keys[u]);
+known.forEach(u => $("user").add(new Option(USERS[u], u)));
+$("user").add(new Option("Paste an API key", ""));
+const toggleKey = () => { $("keybox").hidden = $("user").value !== ""; };
+$("user").onchange = () => { toggleKey(); $("result").hidden = true; };
+toggleKey();
+
+async function call(path, body) {
+  const headers = { "X-API-Key": keys[$("user").value] || $("key").value.trim() };
+  if (body) headers["Content-Type"] = "application/json";
+  let response;
+  try { response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) }); }
+  catch { throw new Error("The service cannot be reached. Is it still running?"); }
+  const data = await response.json();
+  if (response.ok) return data;
+  const details = data.error.details.map(d => `${d.field.replace(/^body\./, "")}: ${d.problem}`).join("; ");
+  throw new Error(data.error.message + (details ? " " + details : ""));
+}
+
+async function verify(source, out) {
+  try {
+    const doc = await call("/documents/" + encodeURIComponent(source.doc_id));
+    // Python counts code points, JavaScript counts UTF-16 units.
+    const same = [...doc.body].slice(source.start, source.end).join("") === source.excerpt && doc.body_sha256 === source.body_sha256;
+    out.textContent = same ? " Matches the stored document." : " Does NOT match the stored document.";
+    out.className = same ? "answered" : "error";
+  } catch (e) { out.textContent = " " + e.message; out.className = "error"; }
+}
+
+function show(status, cls, answer) {
+  $("result").hidden = false; $("status").textContent = status; $("status").className = cls; $("answer").textContent = answer;
+  for (const id of ["sources", "excluded", "meta"]) $(id).replaceChildren();
+}
+
+$("ask").onsubmit = async event => {
+  event.preventDefault();
+  const button = event.target.querySelector("button"), started = performance.now();
+  button.disabled = true; show("Searching…", "soft", "");
+  try {
+    const r = await call("/ask", { question: $("question").value });
+    show(STATUS[r.status], r.status, r.answer || (r.status === "abstained" ? REASON[r.reason] || UNCHECKED : ""));
+    if (r.sources.length) $("sources").append(el("h2", "Sources"));
+    for (const s of r.sources) {
+      const box = el("div", "", "source"), check = el("button", "Verify"), out = el("span", "");
+      check.type = "button"; check.onclick = () => verify(s, out);
+      box.append(el("strong", s.title), el("div", `${s.source_id}, ${s.kind}, in force since ${s.effective_date}`, "soft"),
+                 el("blockquote", s.excerpt), check, out);
+      $("sources").append(box);
+    }
+    if (r.excluded.length) {
+      const list = el("ul", "");
+      r.excluded.forEach(x => list.append(el("li", `${x.doc_id}: ${REASON[x.reason] || x.reason}`)));
+      $("excluded").append(el("h2", "Found but not used"), list);
+    }
+    $("meta").textContent = `${r.model}, ${((performance.now() - started) / 1000).toFixed(1)} s`;
+  } catch (e) { show("Error", "error", e.message); }
+  button.disabled = false;
+};
+
+$("ingest").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.target, button = form.querySelector("button"), out = $("ingested");
+  const doc = Object.fromEntries(new FormData(form));
+  doc.supersedes = doc.supersedes.trim() ? [doc.supersedes.trim()] : [];
+  button.disabled = true; out.textContent = "Adding…"; out.className = "soft";
+  try {
+    const r = (await call("/ingest", { documents: [doc] })).results[0];
+    out.textContent = r.quarantined ? `${r.doc_id} was stored but quarantined. It looks like an attack: ${r.findings.join(", ")}.`
+      : r.outcome === "created" ? `${r.doc_id} added.` : `${r.doc_id} was already there, unchanged.`;
+    out.className = r.quarantined ? "conflict" : "answered";
+  } catch (e) { out.textContent = e.message; out.className = "error"; }
+  button.disabled = false;
+};
+
+EXAMPLES.forEach(q => { const b = el("button", q); b.onclick = () => { $("question").value = q; $("ask").requestSubmit(); }; $("examples").append(b); });
+fetch("/health").then(r => r.json()).then(h => {
+  $("health").textContent = h.status === "ok" ? "Service and local model are ready."
+    : !h.model_runtime ? "Ollama is not running, so questions will fail." : "Missing models: " + h.missing_models.join(", ");
+}).catch(() => { $("health").textContent = "The service cannot be reached."; });
+</script>
+</body>
+</html>
