@@ -1,0 +1,27 @@
+# LoRA experiment: teach the serving model the grounded-JSON task used by POST /ask.
+base_model: models/qwen3-0.6b        # local folder, or the Hugging Face ID Qwen/Qwen3-0.6B
+output_dir: finetune/output/adapter
+seed: 7
+
+data:
+  train_examples: 320
+  heldout_examples: 100              # organisations, topics, wording and attacks not seen in training
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+
+training:
+  epochs: 2
+  batch_size: 4
+  learning_rate: 2.0e-4
+  warmup_steps: 10
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  max_length: 768
+
+evaluation:
+  batch_size: 10
+  max_new_tokens: 96

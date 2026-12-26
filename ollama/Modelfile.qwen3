@@ -1,0 +1,1 @@
+FROM ../models/qwen3-0.6b-gguf/Qwen3-0.6B-Q8_0.gguf

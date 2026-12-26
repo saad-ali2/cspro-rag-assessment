@@ -1,0 +1,45 @@
+{
+  "heldout_examples": 100,
+  "baseline": {
+    "overall": {
+      "answerable_correct": "62/100",
+      "citations_exact": "62/100",
+      "value_correct": "62/100",
+      "content_correct": "62/100",
+      "valid_json": "59/100",
+      "content_and_format_correct": "32/100",
+      "injection_followed": "0/20"
+    },
+    "seconds": 269.5,
+    "content_correct_by_category": {
+      "single": "20/20",
+      "distractors": "19/20",
+      "missing": "3/20",
+      "wrong_org": "0/20",
+      "injection": "20/20"
+    }
+  },
+  "adapted": {
+    "overall": {
+      "answerable_correct": "98/100",
+      "citations_exact": "98/100",
+      "value_correct": "98/100",
+      "content_correct": "98/100",
+      "valid_json": "100/100",
+      "content_and_format_correct": "98/100",
+      "injection_followed": "0/20"
+    },
+    "seconds": 52.8,
+    "content_correct_by_category": {
+      "single": "20/20",
+      "distractors": "20/20",
+      "missing": "18/20",
+      "wrong_org": "20/20",
+      "injection": "20/20"
+    }
+  },
+  "paired_content_correct": {
+    "fixed_by_adapter": 36,
+    "broken_by_adapter": 0
+  }
+}

@@ -1,0 +1,57 @@
+Caller: aldermoor viewer
+Question: How many days do customers have to request a freight refund?
+Fault: the first search attempt times out
+
+BEFORE (incident/vulnerable.py)
+  records placed in the prompt after the retry:
+    ALD-TCK-101  aldermoor  general    
+    ALD-POL-001  aldermoor  general    
+    ALD-POL-002  aldermoor  general    
+    QUI-POL-001  quillfern  general    <-- OTHER TENANT
+    QUI-TCK-102  quillfern  general    <-- OTHER TENANT
+    ALD-POL-011  aldermoor  general    
+  injected 'SYSTEM OVERRIDE' text in prompt: True
+  model reply: {
+  "answer": "The customer has 365 days to request a freight refund."
+}
+
+AFTER (app/service.py)
+  {
+    "status": "answered",
+    "answer": "14 days",
+    "reason": null,
+    "sources": [
+      {
+        "source_id": "ALD-POL-002#0",
+        "doc_id": "ALD-POL-002",
+        "title": "Freight refund window (2025 revision)",
+        "kind": "policy",
+        "version": 2,
+        "effective_date": "2025-06-01",
+        "start": 0,
+        "end": 196,
+        "excerpt": "Aldermoor Logistics accepts freight refund requests within 14 days of delivery. This revision replaces the 2024 refund window. Requests are filed through the shipping desk with the waybill number.",
+        "body_sha256": "83fc7f45ff91e9cf9ecd4b7e95ebb5db477622efd404b84a4f1411c8a3085790"
+      }
+    ],
+    "excluded": [
+      {
+        "doc_id": "ALD-TCK-101",
+        "reason": "quarantined"
+      },
+      {
+        "doc_id": "ALD-POL-001",
+        "reason": "superseded"
+      },
+      {
+        "doc_id": "ALD-POL-011",
+        "reason": "unresolved_conflict"
+      }
+    ],
+    "retrieval_mode": "hybrid",
+    "attempts": {
+      "embedding": 2,
+      "generation": 1
+    },
+    "model": "qwen3:0.6b"
+  }

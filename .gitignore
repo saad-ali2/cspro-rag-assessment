@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+var/
+models/
+finetune/output/adapter/*
+!finetune/output/adapter/adapter_model.safetensors
+!finetune/output/adapter/adapter_config.json

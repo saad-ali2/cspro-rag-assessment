@@ -1,0 +1,8 @@
+# LoRA experiment. On a machine without an NVIDIA GPU, a much smaller CPU build of torch is at
+# https://download.pytorch.org/whl/cpu (pip install torch==2.16.0 --index-url <that URL>, first).
+-r requirements.txt
+torch==2.16.0
+transformers==5.27.1
+peft==0.22.0
+tokenizers==0.23.3
+safetensors==0.8.0
